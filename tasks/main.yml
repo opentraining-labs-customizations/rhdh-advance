@@ -1,0 +1,32 @@
+---
+- name: Clone security-roadshow repo
+  ansible.builtin.git:
+    repo: https://github.com/redhat-tssc-tmm/security-roadshow.git
+    dest: /opt/security-roadshow
+    update: yes
+
+- name: Check if cosign is already installed
+  ansible.builtin.stat:
+    path: /usr/local/bin/cosign
+  register: cosign_binary
+
+- name: Run cosign and gitsign installer if cosign is missing
+  ansible.builtin.command: ./cosign_gitsign_installer.sh
+  args:
+    chdir: /opt/security-roadshow
+  when: not cosign_binary.stat.exists
+  failed_when: false
+
+- name: Install syft to /usr/local/bin
+  ansible.builtin.shell: |
+    curl -sSfL https://raw.githubusercontent.com/anchore/syft/main/install.sh | sh -s -- -b /usr/local/bin
+  args:
+    creates: /usr/local/bin/syft
+
+- name: Ensure /usr/local/bin is in PATH for all users (if not already)
+  ansible.builtin.lineinfile:
+    path: /etc/profile
+    line: 'export PATH="/usr/local/bin:$PATH"'
+    insertafter: EOF
+    state: present
+
